@@ -20,6 +20,10 @@ enum Destination: String, Identifiable {
         }
     }
 
+    var sidebarTitle: LocalizedStringKey {
+        self == .checkIns ? "Heatmaps" : title
+    }
+
     var icon: String {
         switch self {
         case .checkIns: "calendar"
@@ -87,6 +91,11 @@ struct RootView: View {
             screen
         }
         .navigationSplitViewStyle(.balanced)
+        .focusedSceneValue(\.windowNavigation, WindowNavigation(
+            selection: selection,
+            isLocked: isStrengthNavigationLocked,
+            select: select
+        ))
         .onOpenURL(perform: open)
     }
 
@@ -215,7 +224,7 @@ private struct SidebarView: View {
         Button {
             onSelect(destination)
         } label: {
-            Label(destination == .checkIns ? "Heatmaps" : destination.title, systemImage: destination.icon)
+            Label(destination.sidebarTitle, systemImage: destination.icon)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 10)
                 .background {
