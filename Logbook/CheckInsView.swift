@@ -357,15 +357,29 @@ private struct SceneCheckInStatistics: View {
             metric("Current Streak", days: stats.currentStreak)
             metric("Longest Streak", days: stats.longestStreak)
             metric("Last 30 Days", days: stats.last30Days)
+            metric("Last Check-in", value: lastCheckInValue(days: stats.daysSinceLastCheckIn))
+        }
+    }
+
+    private func lastCheckInValue(days: Int?) -> Text {
+        switch days {
+        case 0: Text("Today")
+        case 1: Text("Yesterday")
+        case let days?: Text("\(days) days ago")
+        case nil: Text("No check-ins")
         }
     }
 
     private func metric(_ title: LocalizedStringKey, days: Int) -> some View {
+        metric(title, value: Text(Duration.seconds(Int64(days) * 86_400), format: .units(allowed: [.days], width: .wide)))
+    }
+
+    private func metric(_ title: LocalizedStringKey, value: Text) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(Duration.seconds(Int64(days) * 86_400), format: .units(allowed: [.days], width: .wide))
+            value
                 .font(.title2.weight(.semibold))
                 .monospacedDigit()
         }

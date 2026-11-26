@@ -71,6 +71,7 @@ import Testing
     #expect(waiting.currentStreak == 3)
     #expect(waiting.longestStreak == 5)
     #expect(waiting.last30Days == 9)
+    #expect(waiting.daysSinceLastCheckIn == 1)
 
     let entry = Record.checkIn(CheckIn(sceneID: "reading", day: today, value: 0))
     library.set(entry)
@@ -79,11 +80,16 @@ import Testing
     #expect(recorded.currentStreak == 4)
     #expect(recorded.longestStreak == 5)
     #expect(recorded.last30Days == 10)
+    #expect(recorded.daysSinceLastCheckIn == 0)
 
     let interrupted = CheckInStatistics(days: [today.adding(days: -2)], through: today)
     #expect(interrupted.currentStreak == 0)
     #expect(interrupted.longestStreak == 1)
     #expect(interrupted.last30Days == 1)
+    #expect(interrupted.daysSinceLastCheckIn == 2)
+
+    let upcoming = CheckInStatistics(days: [today.adding(days: 1)], through: today)
+    #expect(upcoming.daysSinceLastCheckIn == nil)
 }
 
 @MainActor

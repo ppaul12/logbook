@@ -132,6 +132,7 @@ struct CheckInStatistics {
     let currentStreak: Int
     let longestStreak: Int
     let last30Days: Int
+    let daysSinceLastCheckIn: Int?
 
     init(days: Set<DayKey>, through today: DayKey) {
         let calendar = LogCalendar.gregorian()
@@ -152,5 +153,8 @@ struct CheckInStatistics {
         currentStreak = previousDay == today || previousDay?.adding(days: 1) == today ? streak : 0
         longestStreak = longest
         last30Days = recent
+        daysSinceLastCheckIn = previousDay.flatMap {
+            calendar.dateComponents([.day], from: $0.date, to: today.date).day
+        }
     }
 }
