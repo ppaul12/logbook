@@ -32,3 +32,19 @@ The body is optional. Separate it from the subject with a blank line. Use it to 
 - Give each commit one purpose that can be reviewed and reverted independently.
 - Include the tests, assets, and project configuration that a feature requires in the same `feat` commit.
 - Put a performance improvement in its own commit when it can be verified and reverted independently. For example, use `feat: Add strength training` for the feature and `perf: Optimize heatmap rendering` for the standalone rendering change.
+
+## Release Versioning
+
+Bump the user-visible version when preparing a release. Choose the bump from all changes since the previous release and apply the highest level that fits. Routine development commits keep the current version.
+
+| Bump | Use for | Example |
+| --- | --- | --- |
+| Patch | Backward-compatible fixes and performance improvements | `0.1.0` → `0.1.1` |
+| Minor | Backward-compatible features or substantial user-facing improvements. During `0.x`, also use a minor bump for breaking changes. | `0.1.1` → `0.2.0` |
+| Major | The first stable release or a breaking change once `1.0.0` has shipped, such as dropping support for an existing backup format | `0.2.0` → `1.0.0` or `1.4.2` → `2.0.0` |
+
+Use `MAJOR.MINOR.PATCH`. Reset the patch to zero when bumping the minor version, and reset both the minor and patch to zero when bumping the major version. Describe breaking changes and any migration steps in the commit body.
+
+Set `MARKETING_VERSION` to the new version in both the Debug and Release configurations of the Logbook target in `Logbook.xcodeproj/project.pbxproj`. Increment `CURRENT_PROJECT_VERSION` by one for each build prepared for distribution and keep it in sync across both configurations. The build number continues to increase across version bumps. [Xcode build settings reference](https://developer.apple.com/documentation/xcode/build-settings-reference)
+
+Put the version bump in a dedicated commit such as `chore: Bump version to 0.2.0`. For a tagged release, use the corresponding `vMAJOR.MINOR.PATCH` tag, such as `v0.2.0`, on the release commit.
