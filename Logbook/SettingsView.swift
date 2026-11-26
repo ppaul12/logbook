@@ -39,19 +39,15 @@ struct SettingsView: View {
             Section("General") {
                 TextField("Greeting name", text: preference(\.greetingName), prompt: Text("Optional"))
                 TimeZonePicker(selection: preference(\.timeZoneID))
-            }
 
-            Section("Check-ins") {
                 Picker("Week starts on", selection: preference(\.weekStart)) {
                     ForEach(WeekStart.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 Toggle("Show archived scenes", isOn: preference(\.showArchivedScenes))
                     .toggleStyle(.switch)
-            }
 
-            Section("Fitness") {
                 let scenes = store.library.visibleScenes(showArchived: false)
-                Picker("Default Check-in Scene", selection: preference(\.strengthCheckInSceneID)) {
+                Picker("Default Fitness Scene", selection: preference(\.strengthCheckInSceneID)) {
                     Text("None").tag(nil as String?)
                     if let id = store.preferences.strengthCheckInSceneID, store.defaultStrengthCheckInScene == nil {
                         Text("Unavailable Scene").tag(Optional(id))
@@ -63,9 +59,7 @@ struct SettingsView: View {
                 Text("Fitness shows this scene in History and suggests it after training.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            }
 
-            Section("Bookkeeping") {
                 CurrencySelection("Default currency", currency: preference(\.defaultCurrency))
             }
 
@@ -104,12 +98,25 @@ struct SettingsView: View {
         Text("CSV Import & Export")
             .font(.headline)
             .accessibilityAddTraits(.isHeader)
-        Picker("Data type", selection: $kind) {
-            ForEach(CSVKind.allCases) { Text($0.label).tag($0) }
-        }
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { csvActions }
-            VStack(alignment: .leading, spacing: 8) { csvActions }
+            HStack(spacing: 8) {
+                csvKindPicker
+                Spacer(minLength: 0)
+                csvImportButton
+                csvExportButton
+                csvTemplateButton
+            }
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 8) {
+                    csvKindPicker
+                    Spacer(minLength: 0)
+                    csvExportButton
+                }
+                HStack(spacing: 8) {
+                    csvImportButton
+                    csvTemplateButton
+                }
+            }
         }
         .buttonStyle(.bordered)
 
@@ -125,14 +132,17 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var backupSettings: some View {
-        Text("Backup & Restore")
-            .font(.headline)
-            .accessibilityAddTraits(.isHeader)
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { backupActions }
-            VStack(alignment: .leading, spacing: 8) { backupActions }
+        HStack(spacing: 8) {
+            Text("Backup & Restore")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { backupActions }
+                VStack(alignment: .trailing, spacing: 8) { backupActions }
+            }
+            .buttonStyle(.bordered)
         }
-        .buttonStyle(.bordered)
 
         Text("A backup includes check-ins, bookkeeping, training plans, preferences, and any training history saved by earlier versions. Review the backup before restoring and choose whether to restore preferences.")
             .font(.footnote)
@@ -144,18 +154,32 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private var csvActions: some View {
+    private var csvKindPicker: some View {
+        Picker("Data type", selection: $kind) {
+            ForEach(CSVKind.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var csvImportButton: some View {
         Button("Import CSV…") {
             input = .csv(kind)
             showingImporter = true
         }
+    }
+
+    private var csvExportButton: some View {
         Button("Export CSV…") {
             do {
                 let csv = try kind.export(store.library)
                 prepareExport(Data(csv.utf8), type: .commaSeparatedText, filename: kind.filename)
             } catch { self.error = error.localizedDescription }
         }
+    }
+
+    private var csvTemplateButton: some View {
         Button("Save Template…") {
             prepareExport(Data(kind.template.utf8), type: .commaSeparatedText, filename: kind.filename)
         }

@@ -97,12 +97,10 @@ ISO currency, and each currency is aggregated separately.
 
 ## Settings and Data Migration
 
-**General** contains the optional greeting name and the recording time zone. Date, month, and
-weekday labels use macOS regional formats. Existing entry dates stay the same when the time zone
-changes.
-
-**Check-ins** controls which day the week starts on and whether archived scenes appear.
-**Bookkeeping** contains the searchable default currency menu. The initial currency is JPY.
+**General** contains the optional greeting name, recording time zone, first day of the week,
+archived scene visibility, default Fitness check-in scene, and searchable default currency menu.
+The initial currency is JPY. Date, month, and weekday labels use macOS regional formats.
+Existing entry dates stay the same when the time zone changes.
 
 **Data Management** contains **CSV Import & Export** and **Backup & Restore**. CSV tools provide
 templates, import, and export for one data type at a time. A backup saves all data types,
