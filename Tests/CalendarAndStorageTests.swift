@@ -141,6 +141,13 @@ import Testing
     #expect(throws: LogbookError.self) { try store.save([.checkIn(newer)]) }
 }
 
+@Test(arguments: ["": false, " \n\t": false, " Finished early ": true])
+func checkInDayRecognizesOnlyNonblankNotes(note: String, hasNote: Bool) throws {
+    let day = try #require(DayKey(rawValue: "2026-11-19"))
+    let entry = CheckIn(sceneID: "reading", day: day, value: 1, note: note)
+    #expect(CheckInDay(entries: [entry]).hasNote == hasNote)
+}
+
 @Test func heatmapHistoryKeepsWeekIdentifiersWhenOlderDatesAreAdded() throws {
     let today = try #require(DayKey(rawValue: "2026-11-19"))
     let older = try #require(DayKey(rawValue: "1998-12-31"))

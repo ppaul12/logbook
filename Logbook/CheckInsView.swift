@@ -299,7 +299,8 @@ struct SceneHeatmap: View {
             HStack(alignment: .top, spacing: 7) {
                 weekdayLabels(layout)
                 HeatmapGrid(layout: layout, scene: scene, today: today, highlighted: highlightedDay,
-                            library: store.library, generation: store.generation, scrollRequest: scrollRequest,
+                            library: store.library, generation: store.generation,
+                            highlightCompletionNotes: store.preferences.highlightCompletionNotes, scrollRequest: scrollRequest,
                             editDay: editDay)
                     .frame(maxWidth: .infinity)
                     .frame(height: layout.height)
@@ -719,7 +720,8 @@ private struct AllScenesOverview: View {
                     .help("Delete scene")
             } else if let layout {
                 HeatmapGrid(layout: layout, scene: scene, today: today, highlighted: today,
-                            library: store.library, generation: store.generation) {
+                            library: store.library, generation: store.generation,
+                            highlightCompletionNotes: store.preferences.highlightCompletionNotes) {
                     editDay(scene, $0)
                 }
                 .frame(width: layout.width, height: layout.height)

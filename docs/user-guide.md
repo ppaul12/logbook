@@ -17,7 +17,7 @@ their records and preferences as JSON.
 ### Scenes and Daily Entries
 
 Users can create, reorder, archive, reset, and delete check-in scenes. A scene has a name, a color,
-and a record type. Completion scenes use a single color and support one-tap check-ins. Quantity
+and a record type. Completion scenes use the theme color and support one-tap check-ins. Quantity
 scenes have a unit and a heatmap maximum. The color darkens as the daily total approaches that
 maximum. Users can show archived scenes and their history in Settings.
 
@@ -26,6 +26,8 @@ The individual scene heatmap groups days by calendar week. Select a day to inspe
 correct its entries. Archiving a scene hides its quick check-in button.
 Completion scenes have one entry per day. Quantity scenes can have several entries, which
 the heatmap sums by day. The shared recording time zone determines the day for new entries.
+Turn on **Highlight notes in completion heatmaps** under **Settings → General → Heatmaps** to give completion
+entries with notes a slightly different shade in both views. This setting is off by default.
 
 ## Bookkeeping
 
@@ -97,10 +99,14 @@ ISO currency, and each currency is aggregated separately.
 
 ## Settings and Data Migration
 
-**General** contains the optional greeting name, recording time zone, first day of the week,
-archived scene visibility, default Fitness check-in scene, and searchable default currency menu.
-The initial currency is JPY. Date, month, and weekday labels use macOS regional formats.
-Existing entry dates stay the same when the time zone changes.
+**General** groups settings by feature.
+
+- **App** includes the optional greeting name and recording time zone. Existing entry dates stay
+  the same when the time zone changes. Date, month, and weekday labels use macOS regional formats.
+- **Heatmaps** includes the first day of the week, archived scene visibility, and note highlighting
+  for completion scenes.
+- **Fitness** includes the default Fitness check-in scene.
+- **Bookkeeping** includes the searchable default currency menu. The initial currency is JPY.
 
 **Data Management** contains **CSV Import & Export** and **Backup & Restore**. CSV tools provide
 templates, import, and export for one data type at a time. A backup saves all data types,

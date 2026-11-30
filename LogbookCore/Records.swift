@@ -69,6 +69,7 @@ struct Preferences: Codable, Equatable, Sendable {
     var timeZoneID = TimeZone.current.identifier
     var weekStart: WeekStart = .monday
     var showArchivedScenes = false
+    var highlightCompletionNotes = false
     var cashFlowAveragePeriod = CashFlowAveragePeriod.twelveMonths
     var greetingName = ""
     var strengthPlanOrder: [UUID] = []
@@ -85,6 +86,7 @@ extension Preferences {
         timeZoneID = try values.decode(String.self, forKey: .timeZoneID)
         weekStart = try values.decode(WeekStart.self, forKey: .weekStart)
         showArchivedScenes = try values.decodeIfPresent(Bool.self, forKey: .showArchivedScenes) ?? false
+        highlightCompletionNotes = try values.decodeIfPresent(Bool.self, forKey: .highlightCompletionNotes) ?? false
         cashFlowAveragePeriod = try values.decodeIfPresent(CashFlowAveragePeriod.self, forKey: .cashFlowAveragePeriod)
             ?? .twelveMonths
         greetingName = try values.decodeIfPresent(String.self, forKey: .greetingName) ?? ""
@@ -169,6 +171,8 @@ struct CheckIn: Codable, Equatable, Identifiable, Sendable {
     var note = ""
     var entryID: UUID?
 
+    var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var id: String {
         let dayID = "\(sceneID)/\(day.rawValue)"
         return entryID.map { "\(dayID)/\($0.uuidString)" } ?? dayID
@@ -185,6 +189,7 @@ struct CheckInDay {
     let entries: [CheckIn]
 
     var total: Double { entries.reduce(0) { $0 + $1.value } }
+    var hasNote: Bool { entries.contains { !$0.trimmedNote.isEmpty } }
 }
 
 struct Account: Codable, Equatable, Identifiable, Sendable {

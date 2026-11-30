@@ -37,30 +37,44 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("General") {
-                TextField("Greeting name", text: preference(\.greetingName), prompt: Text("Optional"))
-                TimeZonePicker(selection: preference(\.timeZoneID))
-
-                Picker("Week starts on", selection: preference(\.weekStart)) {
-                    ForEach(WeekStart.allCases, id: \.self) { Text($0.label).tag($0) }
+                Group {
+                    settingsGroupHeading("App")
+                    TextField("Greeting name", text: preference(\.greetingName), prompt: Text("Optional"))
+                    TimeZonePicker(selection: preference(\.timeZoneID))
                 }
-                Toggle("Show archived scenes", isOn: preference(\.showArchivedScenes))
-                    .toggleStyle(.switch)
 
-                let scenes = store.library.visibleScenes(showArchived: false)
-                Picker("Default Fitness Scene", selection: preference(\.strengthCheckInSceneID)) {
-                    Text("None").tag(nil as String?)
-                    if let id = store.preferences.strengthCheckInSceneID, store.defaultStrengthCheckInScene == nil {
-                        Text("Unavailable Scene").tag(Optional(id))
+                Group {
+                    settingsGroupHeading("Heatmaps")
+                    Picker("Week starts on", selection: preference(\.weekStart)) {
+                        ForEach(WeekStart.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
-                    ForEach(scenes) { scene in
-                        Text(scene.name).tag(Optional(scene.id))
-                    }
+                    Toggle("Show archived scenes", isOn: preference(\.showArchivedScenes))
+                        .toggleStyle(.switch)
+                    Toggle("Highlight notes in completion heatmaps", isOn: preference(\.highlightCompletionNotes))
+                        .toggleStyle(.switch)
                 }
-                Text("Fitness shows this scene in History and suggests it after training.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
 
-                CurrencySelection("Default currency", currency: preference(\.defaultCurrency))
+                Group {
+                    settingsGroupHeading("Fitness")
+                    let scenes = store.library.visibleScenes(showArchived: false)
+                    Picker("Default Fitness Scene", selection: preference(\.strengthCheckInSceneID)) {
+                        Text("None").tag(nil as String?)
+                        if let id = store.preferences.strengthCheckInSceneID, store.defaultStrengthCheckInScene == nil {
+                            Text("Unavailable Scene").tag(Optional(id))
+                        }
+                        ForEach(scenes) { scene in
+                            Text(scene.name).tag(Optional(scene.id))
+                        }
+                    }
+                    Text("Fitness shows this scene in History and suggests it after training.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Group {
+                    settingsGroupHeading("Bookkeeping")
+                    CurrencySelection("Default currency", currency: preference(\.defaultCurrency))
+                }
             }
 
             Section("Data Management") {
@@ -91,6 +105,12 @@ struct SettingsView: View {
                           isBackup: pending.plan.isBackup)
             }
         }
+    }
+
+    private func settingsGroupHeading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder

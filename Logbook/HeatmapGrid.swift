@@ -13,6 +13,7 @@ struct HeatmapGrid: NSViewRepresentable {
     let highlighted: DayKey
     let library: Library
     let generation: Int
+    let highlightCompletionNotes: Bool
     var scrollRequest: ScrollRequest?
     let editDay: (DayKey) -> Void
 
@@ -153,6 +154,7 @@ private final class HeatmapGridView: NSView, NSViewToolTipOwner {
         }
         if previous?.layout != model.layout || previous?.highlighted != model.highlighted
             || previous?.today != model.today || previous?.scene != model.scene
+            || previous?.highlightCompletionNotes != model.highlightCompletionNotes
             || previous?.generation != model.generation {
             needsDisplay = true
         }
@@ -166,6 +168,8 @@ private final class HeatmapGridView: NSView, NSViewToolTipOwner {
         guard !columns.isEmpty else { return }
 
         let base = NSColor(Color(logbookHex: model.scene.color))
+        let noteColor = model.highlightCompletionNotes && model.scene.kind == .completion
+            ? completionNoteColor(from: base) : nil
         let secondary = NSColor.secondaryLabelColor
         let empty = secondary.withAlphaComponent(0.17).cgColor
         let future = secondary.withAlphaComponent(0.06).cgColor
@@ -194,7 +198,11 @@ private final class HeatmapGridView: NSView, NSViewToolTipOwner {
                 if day > model.today {
                     color = future
                 } else if let summary = model.library.checkInDay(for: model.scene.id, on: day) {
-                    color = base.withAlphaComponent(model.scene.intensity(summary.total)).cgColor
+                    if let noteColor, summary.hasNote {
+                        color = noteColor
+                    } else {
+                        color = base.withAlphaComponent(model.scene.intensity(summary.total)).cgColor
+                    }
                 } else {
                     color = empty
                 }
@@ -211,6 +219,12 @@ private final class HeatmapGridView: NSView, NSViewToolTipOwner {
                 }
             }
         }
+    }
+
+    private func completionNoteColor(from base: NSColor) -> CGColor? {
+        guard let rgb = base.usingColorSpace(.sRGB) else { return nil }
+        let brightness = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent
+        return rgb.blended(withFraction: 0.22, of: brightness < 0.5 ? .white : .black)?.cgColor
     }
 
     private func drawMonth(in days: [DayKey?], x: CGFloat, today: DayKey, calendar: Calendar,
@@ -396,7 +410,7 @@ private final class HeatmapGridView: NSView, NSViewToolTipOwner {
         let headline = scene.kind == .quantity
             ? String(localized: "Total \(entry.total.formatted()) \(scene.unit)") : String(localized: "Completed")
         let notes = entry.entries.compactMap { record -> String? in
-            guard !record.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            guard !record.trimmedNote.isEmpty else { return nil }
             if entry.entries.count > 1 {
                 return "\(record.value.formatted()) \(scene.unit) · \(record.note)"
             }

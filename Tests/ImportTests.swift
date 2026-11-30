@@ -77,7 +77,7 @@ import Testing
         .transaction(Transaction(day: day, kind: .income, minorUnits: 8000, currency: currency))
     ]
     let preferences = Preferences(defaultCurrency: currency, timeZoneID: "Asia/Tokyo", weekStart: .sunday,
-                                  cashFlowAveragePeriod: .sixMonths, greetingName: "Alex")
+                                  highlightCompletionNotes: true, cashFlowAveragePeriod: .sixMonths, greetingName: "Alex")
     let backup = try LogbookBackup(library: Library(records), preferences: preferences)
     let restored = try LogbookBackup.read(JSONEncoder().encode(backup))
     let preview = ImportPreview(backup: restored, library: Library())
@@ -183,6 +183,7 @@ import Testing
         {"defaultCurrency":"JPY","timeZoneID":"Asia/Tokyo","weekStart":2}
         """.utf8))
     #expect(!oldPreferences.showArchivedScenes)
+    #expect(!oldPreferences.highlightCompletionNotes)
 }
 
 @Test func newBackupsRoundTripMultipleQuantityEntriesOnTheSameDay() throws {
