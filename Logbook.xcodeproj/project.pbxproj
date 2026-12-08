@@ -20,6 +20,7 @@
 		D00100000000000000000114 /* FinanceChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00100000000000000000113 /* FinanceChart.swift */; };
 		D00100000000000000000116 /* AccountBalancesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00100000000000000000115 /* AccountBalancesView.swift */; };
 		D00100000000000000000118 /* CashFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00100000000000000000117 /* CashFlowView.swift */; };
+		D0010000000000000000013D /* CashFlowSearchControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0010000000000000000013C /* CashFlowSearchControl.swift */; };
 		D0010000000000000000011A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00100000000000000000119 /* SettingsView.swift */; };
 		D0010000000000000000011C /* CalendarKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0010000000000000000011B /* CalendarKeys.swift */; };
 		D0010000000000000000011F /* Records.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0010000000000000000011E /* Records.swift */; };
@@ -47,6 +48,7 @@
 		D00100000000000000000113 /* FinanceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceChart.swift; sourceTree = "<group>"; };
 		D00100000000000000000115 /* AccountBalancesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountBalancesView.swift; sourceTree = "<group>"; };
 		D00100000000000000000117 /* CashFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashFlowView.swift; sourceTree = "<group>"; };
+		D0010000000000000000013C /* CashFlowSearchControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashFlowSearchControl.swift; sourceTree = "<group>"; };
 		D00100000000000000000119 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D0010000000000000000011B /* CalendarKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarKeys.swift; sourceTree = "<group>"; };
 		D0010000000000000000011E /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
@@ -92,6 +94,7 @@
 				D00100000000000000000113 /* FinanceChart.swift */,
 				D00100000000000000000115 /* AccountBalancesView.swift */,
 				D00100000000000000000117 /* CashFlowView.swift */,
+				D0010000000000000000013C /* CashFlowSearchControl.swift */,
 				D00100000000000000000119 /* SettingsView.swift */,
 				D00100000000000000000131 /* Assets.xcassets */,
 				D00100000000000000000138 /* RestAlarm.wav */,
@@ -209,6 +212,7 @@
 				D00100000000000000000114 /* FinanceChart.swift in Sources */,
 				D00100000000000000000116 /* AccountBalancesView.swift in Sources */,
 				D00100000000000000000118 /* CashFlowView.swift in Sources */,
+				D0010000000000000000013D /* CashFlowSearchControl.swift in Sources */,
 				D0010000000000000000011A /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -133,6 +133,51 @@ import Testing
     #expect(CashFlowMetric.expense.entries(in: month) == [expense])
 }
 
+@Test func cashFlowSearchMatchesNotesAcrossTheLedgerInTransactionDateOrder() throws {
+    let firstDay = try #require(DayKey(rawValue: "2025-12-31"))
+    let secondDay = try #require(DayKey(rawValue: "2026-01-01"))
+    let expense = Transaction(day: firstDay, currency: .jpy, settlesNextMonth: true, note: "Amazon Prime")
+    let income = Transaction(day: secondDay, kind: .income, currency: .cny, note: "Refund from AMAZON")
+    let unrelated = Transaction(day: secondDay, currency: .cny, paymentMethod: "Amazon Pay",
+                                note: "Lunch", category: "Amazon")
+    let library = Library([.transaction(expense), .transaction(unrelated), .transaction(income)])
+
+    let search = TransactionNoteSearch("  amazon\n")
+    #expect(search.transactions(in: library) == [income, expense])
+    let range = try #require(search.match(in: income.note))
+    #expect(income.note[range] == "AMAZON")
+    #expect(TransactionNoteSearch(" \n\t").transactions(in: library).isEmpty)
+}
+
+@Test func cashFlowSearchRevealsSelectedExpenseInItsPostingMonth() throws {
+    let transactionDay = try #require(DayKey(rawValue: "2026-12-31"))
+    let postingMonth = try #require(MonthKey(rawValue: "2027-01"))
+    let entry = Transaction(day: transactionDay, currency: .cny, settlesNextMonth: true, note: "Credit card purchase")
+    let report = CashFlowReport(library: Library([.transaction(entry)]), currency: entry.currency)
+
+    let metric = CashFlowMetric.income.including(entry.kind)
+    #expect(metric == .expense)
+    #expect(metric.entries(in: report.month(postingMonth)) == [entry])
+    #expect(CashFlowMetric.expense.including(.income) == .income)
+    #expect(CashFlowMetric.netIncome.including(entry.kind) == .netIncome)
+}
+
+@Test func cashFlowSearchNetTotalsOnlyMatchingTransactionsInTheRequestedCurrency() throws {
+    let day = try #require(DayKey(rawValue: "2026-01-01"))
+    let library = Library([
+        .transaction(Transaction(day: day, kind: .income, minorUnits: 700, currency: .jpy, note: "Amazon refund")),
+        .transaction(Transaction(day: day, minorUnits: 900, currency: .jpy, note: "Amazon purchase")),
+        .transaction(Transaction(day: day, minorUnits: 500, currency: .cny, note: "Amazon purchase")),
+        .transaction(Transaction(day: day, minorUnits: 300, currency: .jpy, note: "Lunch"))
+    ])
+
+    let matches = TransactionNoteSearch("Amazon").transactions(in: library)
+    #expect(TransactionNoteSearch.netAmount(of: matches, in: .jpy) == -200)
+    #expect(TransactionNoteSearch.netAmount(of: matches, in: .cny) == -500)
+    let otherCurrency = try #require(LedgerCurrency(rawValue: "USD"))
+    #expect(TransactionNoteSearch.netAmount(of: matches, in: otherCurrency) == 0)
+}
+
 @Test func cashFlowMonthSelectionCoversCurrentMonthAndPostingHistoryForItsCurrency() throws {
     let day = try #require(DayKey(rawValue: "2026-11-19"))
     let prior = try #require(DayKey(rawValue: "2026-07-02"))

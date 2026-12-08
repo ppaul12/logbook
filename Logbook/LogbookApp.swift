@@ -70,19 +70,35 @@ extension FocusedValues {
         typealias Value = WindowNavigation
     }
 
+    private struct CashFlowSearchActionKey: FocusedValueKey {
+        typealias Value = @MainActor () -> Void
+    }
+
     var windowNavigation: WindowNavigation? {
         get { self[WindowNavigationKey.self] }
         set { self[WindowNavigationKey.self] = newValue }
+    }
+
+    var cashFlowSearchAction: (@MainActor () -> Void)? {
+        get { self[CashFlowSearchActionKey.self] }
+        set { self[CashFlowSearchActionKey.self] = newValue }
     }
 }
 
 private struct NavigationCommands: Commands {
     @FocusedValue(\.windowNavigation) private var navigation
+    @FocusedValue(\.cashFlowSearchAction) private var searchCashFlow
     @ObservedObject var availability: NavigationAvailability
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
             page("Settings…", destination: .settings, key: ",")
+        }
+
+        CommandGroup(after: .pasteboard) {
+            Button("Search Transactions") { searchCashFlow?() }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(searchCashFlow == nil || !availability.canNavigate)
         }
 
         CommandGroup(before: .sidebar) {

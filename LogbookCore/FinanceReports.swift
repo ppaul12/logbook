@@ -100,6 +100,33 @@ enum CashFlowMetric: CaseIterable {
         guard let transactionKind else { return month.entries }
         return month.entries.filter { $0.kind == transactionKind }
     }
+
+    func including(_ kind: TransactionKind) -> Self {
+        guard let transactionKind, transactionKind != kind else { return self }
+        return kind == .income ? .income : .expense
+    }
+}
+
+struct TransactionNoteSearch {
+    let keyword: String
+
+    init(_ text: String) {
+        keyword = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func match(in note: String) -> Range<String.Index>? {
+        guard !keyword.isEmpty else { return nil }
+        return note.range(of: keyword, options: .caseInsensitive, locale: .current)
+    }
+
+    func transactions(in library: Library) -> [Transaction] {
+        guard !keyword.isEmpty else { return [] }
+        return library.transactions.filter { match(in: $0.note) != nil }
+    }
+
+    static func netAmount(of matches: [Transaction], in currency: LedgerCurrency) -> Decimal {
+        CashFlowMonth(entries: matches.filter { $0.currency == currency }).net
+    }
 }
 
 enum CashFlowAveragePeriod: Int, CaseIterable, Codable, Sendable {

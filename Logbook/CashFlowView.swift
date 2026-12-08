@@ -7,6 +7,8 @@ struct CashFlowView: View {
     @State var month: MonthKey
     @Binding var metric: CashFlowMetric
     @State private var draft: Transaction?
+    @State private var searchFocusRequest = false
+    @State private var pendingSearchResult: Transaction?
     @State private var deletion: Transaction?
     @State private var error: String?
 
@@ -18,26 +20,38 @@ struct CashFlowView: View {
         let monthSelection = Binding(get: { selected }, set: { month = $0 })
         let summary = report.month(selected)
         let average = report.average(before: selected, current: current, period: store.preferences.cashFlowAveragePeriod)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack {
-                    metricMenu
-                    Spacer(minLength: 12)
-                    CurrencySelection(currency: $currency, showsLabel: false)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    HStack {
+                        metricMenu
+                        Spacer(minLength: 12)
+                        CurrencySelection(currency: $currency, showsLabel: false)
+                    }
+                    Divider()
+                    CashFlowChart(currency: currency, report: report, metric: metric,
+                                  history: history, month: monthSelection)
+                        .id(currency)
+                    Divider()
+                    transactions(summary, average: average, month: monthSelection, history: history)
                 }
-                Divider()
-                CashFlowChart(currency: currency, report: report, metric: metric,
-                              history: history, month: monthSelection)
-                    .id(currency)
-                Divider()
-                transactions(summary, average: average, month: monthSelection, history: history)
+                .padding(20)
+                .frame(maxWidth: 860)
+                .frame(maxWidth: .infinity)
             }
-            .padding(20)
-            .frame(maxWidth: 860)
-            .frame(maxWidth: .infinity)
+            .task(id: pendingSearchResult?.id) {
+                guard let entry = pendingSearchResult else { return }
+                proxy.scrollTo(entry.id, anchor: .center)
+                await Task.yield()
+                guard !Task.isCancelled, pendingSearchResult?.id == entry.id else { return }
+                draft = entry
+                pendingSearchResult = nil
+            }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                CashFlowSearchControl(library: store.library, defaultCurrency: store.preferences.defaultCurrency,
+                                      focusRequest: searchFocusRequest, onSelect: revealSearchResult)
                 Button("New Transaction", systemImage: "plus") {
                     let today = store.preferences.today
                     let day = today.month == selected ? today : DayKey(selected.date)
@@ -45,6 +59,7 @@ struct CashFlowView: View {
                 }
             }
         }
+        .focusedSceneValue(\.cashFlowSearchAction) { searchFocusRequest.toggle() }
         .onChange(of: history) { month = selected }
         .sheet(item: $draft) { entry in
             TransactionEditor(entry: entry) { saved in
@@ -62,6 +77,13 @@ struct CashFlowView: View {
             }
         }
         .logbookError($error)
+    }
+
+    private func revealSearchResult(_ entry: Transaction) {
+        currency = entry.currency
+        month = entry.postingMonth
+        metric = metric.including(entry.kind)
+        pendingSearchResult = entry
     }
 
     private var palette: NordFinancePalette {
@@ -106,8 +128,11 @@ struct CashFlowView: View {
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(entries) { entry in
-                        Divider()
-                        transactionRow(entry)
+                        VStack(spacing: 0) {
+                            Divider()
+                            transactionRow(entry)
+                        }
+                        .id(entry.id)
                     }
                 }
             }
