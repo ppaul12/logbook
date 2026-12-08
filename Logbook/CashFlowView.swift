@@ -1,8 +1,10 @@
+import Charts
 import SwiftUI
 
 struct CashFlowView: View {
     @Environment(LogbookStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var currency: LedgerCurrency
     @State var month: MonthKey
     @Binding var metric: CashFlowMetric
@@ -11,6 +13,8 @@ struct CashFlowView: View {
     @State private var pendingSearchResult: Transaction?
     @State private var deletion: Transaction?
     @State private var error: String?
+    @State private var showsExpenseBreakdown = false
+    @State private var expenseBreakdownPeriod = CashFlowExpensePeriod.selectedMonth
 
     var body: some View {
         let current = store.preferences.today.month
@@ -50,8 +54,40 @@ struct CashFlowView: View {
                 if store.preferences.selectableCurrencies.contains(entry.currency) { draft = entry }
             }
         }
+        .accessibilityHidden(showsExpenseBreakdown)
+        .overlay(alignment: .trailing) {
+            ZStack(alignment: .trailing) {
+                if showsExpenseBreakdown {
+                    let estimates = store.preferences.includesEstimatedSpending
+                        ? report.estimatedSpending(from: BalanceReport(library: store.library, currency: currency),
+                                                   through: current)
+                        : [:]
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { showsExpenseBreakdown = false }
+                        .accessibilityHidden(true)
+                        .transition(.identity)
+
+                    CashFlowExpenseBreakdown(period: $expenseBreakdownPeriod, report: report,
+                                             selected: selected, current: current, currency: currency,
+                                             estimatedSpending: estimates)
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .shadow(color: .black.opacity(0.16), radius: 10, x: -3)
+                        .transition(.move(edge: .trailing))
+                        .zIndex(1)
+                }
+            }
+            .clipped()
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: showsExpenseBreakdown)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if metric == .expense {
+                    Button("Spending Breakdown", systemImage: "chart.pie") {
+                        showsExpenseBreakdown.toggle()
+                    }
+                    .help("Spending Breakdown")
+                }
                 CashFlowSearchControl(library: store.library, defaultCurrency: store.preferences.defaultCurrency,
                                       currencies: store.preferences.selectableCurrencies,
                                       focusRequest: searchFocusRequest, onSelect: revealSearchResult)
@@ -62,8 +98,10 @@ struct CashFlowView: View {
                 }
             }
         }
+        .onExitCommand(perform: showsExpenseBreakdown ? { showsExpenseBreakdown = false } : nil)
         .focusedSceneValue(\.cashFlowSearchAction) { searchFocusRequest.toggle() }
         .onChange(of: history) { month = selected }
+        .onChange(of: metric) { showsExpenseBreakdown = false }
         .sheet(item: $draft) { entry in
             TransactionEditor(entry: entry) { saved in
                 try store.save([.transaction(saved)])
@@ -181,9 +219,7 @@ struct CashFlowView: View {
         HStack(spacing: 12) {
             Group {
                 if let months = average?.months {
-                    let start = months.lowerBound.label
-                    let range = months.lowerBound == months.upperBound ? start : "\(start) – \(months.upperBound.label)"
-                    Text("Based on \(range)")
+                    Text("Based on \(monthRangeLabel(months))")
                 } else {
                     Text("No completed months to average")
                 }
@@ -265,6 +301,221 @@ struct CashFlowView: View {
         }
     }
 
+}
+
+private func monthRangeLabel(_ months: ClosedRange<MonthKey>) -> String {
+    let start = months.lowerBound.label
+    return months.lowerBound == months.upperBound ? start : "\(start) – \(months.upperBound.label)"
+}
+
+private struct CashFlowExpenseBreakdown: View {
+    @Binding var period: CashFlowExpensePeriod
+    @State private var hoveredSlice: Int?
+    let report: CashFlowReport
+    let selected: MonthKey
+    let current: MonthKey
+    let currency: LedgerCurrency
+    let estimatedSpending: [MonthKey: Decimal]
+
+    private static let sliceColors: [Color] = [.blue, .orange, .green, .purple, .pink, .teal]
+    private static let innerRadius = 0.70
+
+    var body: some View {
+        let months = report.expenseBreakdownMonths(for: period, selected: selected, current: current,
+                                                  estimatedSpending: estimatedSpending)
+        let categories = months.map { report.expenseBreakdown(in: $0, estimatedSpending: estimatedSpending) } ?? []
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Spending Breakdown")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                if let months {
+                    Text(monthRangeLabel(months))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Picker("Spending breakdown period", selection: $period) {
+                    ForEach(CashFlowExpensePeriod.allCases, id: \.self) { period in
+                        Text(period.title).tag(period)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+            }
+            Divider()
+            if let months, !categories.isEmpty {
+                let summary = CashFlowExpenseSummary(categories: categories, months: months)
+                let individual = summary.individualCategories
+                spendingChart(summary, individual: individual)
+                Divider()
+                ScrollView {
+                    VStack(spacing: 14) {
+                        categoryRows(categories, individual: individual)
+                        monthlyAverageFooter(summary)
+                    }
+                    .padding(.trailing, 8)
+                }
+            } else {
+                Text("No expenses in this period.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            }
+        }
+        .frame(width: 286)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .padding(16)
+        .onChange(of: months) { hoveredSlice = nil }
+        .onChange(of: currency) { hoveredSlice = nil }
+    }
+
+    private func spendingChart(_ summary: CashFlowExpenseSummary, individual: [CashFlowExpenseShare]) -> some View {
+        let total = summary.total
+        let other = summary.other
+        let amounts = individual.map(\.amount) + (other > 0 ? [other] : [])
+        var boundary = 0.0
+        let angles = amounts.map { amount in
+            let start = boundary
+            boundary += NSDecimalNumber(decimal: amount).doubleValue
+            return start..<boundary
+        }
+        let activeSlice = hoveredSlice.flatMap { angles.indices.contains($0) ? $0 : nil }
+        return Chart {
+            ForEach(angles.indices, id: \.self) { index in
+                let color = sliceColor(index, visibleCount: individual.count)
+                let share = NSDecimalNumber(decimal: amounts[index] / total).doubleValue
+                let inset = angles.count > 1 ? min(1, share * 100) : 0
+                SectorMark(angle: .value("Spending", angles[index]),
+                           innerRadius: .ratio(Self.innerRadius), angularInset: inset)
+                    .foregroundStyle(color.opacity(activeSlice == nil || activeSlice == index ? 1 : 0.38))
+                    .accessibilityLabel(sliceName(index, individual: individual))
+                    .accessibilityValue(currency.format(amounts[index]))
+            }
+        }
+        .chartLegend(.hidden)
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            guard case .active(let point) = phase else {
+                                hoveredSlice = nil
+                                return
+                            }
+                            let radius = min(plot.width, plot.height) / 2
+                            let distance = hypot(point.x - plot.midX, point.y - plot.midY)
+                            guard distance >= radius * Self.innerRadius, distance <= radius else {
+                                hoveredSlice = nil
+                                return
+                            }
+                            let position = CGPoint(x: point.x - plot.minX, y: point.y - plot.minY)
+                            let value = proxy.value(atAngle: proxy.angle(at: position), as: Double.self)
+                            hoveredSlice = value.flatMap { angle in angles.firstIndex { $0.contains(angle) } }
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .frame(width: 210, height: 210)
+        .overlay {
+            VStack(spacing: 2) {
+                (activeSlice.map { sliceName($0, individual: individual) }
+                    ?? Text("Total Spending"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text(currency.format(activeSlice.map { amounts[$0] } ?? total))
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                Text(activeSlice.map { amounts[$0] / total } ?? Decimal.zero,
+                     format: .percent.precision(.fractionLength(0...1)))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .opacity(activeSlice == nil ? 0 : 1)
+                    .accessibilityHidden(activeSlice == nil)
+            }
+            .frame(width: 134)
+            .accessibilityElement(children: .combine)
+            .allowsHitTesting(false)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func sliceName(_ index: Int, individual: [CashFlowExpenseShare]) -> Text {
+        index < individual.count ? categoryName(individual[index]) : Text("Other")
+    }
+
+    private func categoryRows(_ categories: [CashFlowExpenseShare], individual: [CashFlowExpenseShare]) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 7) {
+            ForEach(categories, id: \.category) { item in
+                let index = individual.firstIndex { $0.category == item.category } ?? individual.count
+                GridRow {
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(sliceColor(index, visibleCount: individual.count))
+                            .frame(width: 7, height: 7)
+                            .accessibilityHidden(true)
+                        categoryName(item)
+                            .lineLimit(1)
+                            .help(categoryName(item))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(currency.rawValue)
+                        .gridColumnAlignment(.leading)
+                        .accessibilityHidden(true)
+                    Text(currency.formattedNumber(item.amount))
+                        .gridColumnAlignment(.trailing)
+                        .accessibilityLabel(currency.format(item.amount))
+                    Text(item.share, format: .percent.precision(.fractionLength(0...1)))
+                        .gridColumnAlignment(.trailing)
+                }
+            }
+        }
+        .font(.callout.monospacedDigit())
+    }
+
+    private func monthlyAverageFooter(_ summary: CashFlowExpenseSummary) -> some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            HStack {
+                Text("Total spending")
+                Spacer()
+                Text(currency.format(summary.total))
+            }
+            (summary.monthCount == 1 ? Text("÷ 1 month") : Text("÷ \(summary.monthCount) months"))
+                .foregroundStyle(.secondary)
+            Divider()
+            HStack {
+                Text("Monthly average")
+                Spacer()
+                Text(currency.format(summary.monthlyAverage))
+            }
+            .fontWeight(.semibold)
+        }
+        .font(.callout.monospacedDigit())
+    }
+
+    private func categoryName(_ item: CashFlowExpenseShare) -> Text {
+        guard let category = item.category else { return Text("Estimated spending").italic() }
+        return category.isEmpty ? Text("No category assigned").italic() : Text(category)
+    }
+
+    private func sliceColor(_ index: Int, visibleCount: Int) -> Color {
+        guard index < visibleCount else { return .secondary }
+        if visibleCount <= Self.sliceColors.count { return Self.sliceColors[index] }
+        return Color(hue: Double(index) / Double(visibleCount), saturation: 0.65, brightness: 0.82)
+    }
+}
+
+private extension CashFlowExpensePeriod {
+    var title: LocalizedStringKey {
+        if self == .selectedMonth { return "Selected Month" }
+        if self == .allHistory { return "All History" }
+        return "Last \(rawValue) months"
+    }
 }
 
 private struct CashFlowAverageBar: View {

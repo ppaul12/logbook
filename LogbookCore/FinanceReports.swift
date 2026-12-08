@@ -146,6 +146,35 @@ struct CashFlowMonthlyAverage {
     var net: Decimal { income - expenses }
 }
 
+enum CashFlowExpensePeriod: Int, CaseIterable {
+    case selectedMonth = 1
+    case threeMonths = 3
+    case sixMonths = 6
+    case twelveMonths = 12
+    case twentyFourMonths = 24
+    case allHistory = 0
+}
+
+struct CashFlowExpenseShare {
+    // An empty name is uncategorized. A nil name represents the balance-based estimate.
+    let category: String?
+    let amount: Decimal
+    let share: Decimal
+
+    var groupsInOther: Bool { category != nil && share < Decimal(5) / 100 }
+}
+
+struct CashFlowExpenseSummary {
+    let categories: [CashFlowExpenseShare]
+    let months: ClosedRange<MonthKey>
+
+    var individualCategories: [CashFlowExpenseShare] { categories.filter { !$0.groupsInOther } }
+    var other: Decimal { categories.filter(\.groupsInOther).reduce(0) { $0 + $1.amount } }
+    var total: Decimal { categories.reduce(0) { $0 + $1.amount } }
+    var monthCount: Int { months.upperBound.index - months.lowerBound.index + 1 }
+    var monthlyAverage: Decimal { total / Decimal(monthCount) }
+}
+
 struct CashFlowAverageProgress {
     private static let scale = 1.5
 
@@ -189,6 +218,58 @@ struct CashFlowReport {
     }
 
     func month(_ month: MonthKey) -> CashFlowMonth { CashFlowMonth(entries: months[month] ?? []) }
+
+    func expenseBreakdownMonths(for period: CashFlowExpensePeriod, selected: MonthKey,
+                                current: MonthKey, estimatedSpending: [MonthKey: Decimal] = [:]) -> ClosedRange<MonthKey>? {
+        if period == .allHistory {
+            let first = months.lazy.filter { month, entries in
+                month <= current && entries.contains { $0.kind == .expense }
+            }.map(\.key).min()
+            let firstEstimate = estimatedSpending.keys.filter { $0 <= current }.min()
+            return [first, firstEstimate].compactMap { $0 }.min().map { $0...current }
+        }
+        let earliest = MonthKey(DayKey.dateBounds.lowerBound)
+        let start = MonthKey(index: max(earliest.index, selected.index - period.rawValue + 1))
+        return start...selected
+    }
+
+    func estimatedSpending(from balances: BalanceReport, through current: MonthKey) -> [MonthKey: Decimal] {
+        var estimates: [MonthKey: Decimal] = [:]
+        for month in balances.recordedMonths where month <= current {
+            let ending = balances.month(month)
+            guard let previous = balances.previousMonth(before: month),
+                  let openingTotal = previous.total, let closingTotal = ending.total,
+                  previous.accounts.map(\.id) == ending.accounts.map(\.id) else { continue }
+            let gap = self.month(month).net - (closingTotal - openingTotal)
+            if gap > 0 { estimates[month] = gap }
+        }
+        return estimates
+    }
+
+    func expenseBreakdown(in range: ClosedRange<MonthKey>,
+                          estimatedSpending: [MonthKey: Decimal] = [:]) -> [CashFlowExpenseShare] {
+        var amounts: [String?: Decimal] = [:]
+        for (month, entries) in months where range.contains(month) {
+            for entry in entries where entry.kind == .expense {
+                let category = entry.category.trimmingCharacters(in: .whitespacesAndNewlines)
+                amounts[category, default: 0] += Decimal(entry.minorUnits)
+            }
+        }
+        let estimate = estimatedSpending.reduce(Decimal.zero) { total, entry in
+            range.contains(entry.key) ? total + entry.value : total
+        }
+        if estimate > 0 { amounts[nil] = estimate }
+        let total = amounts.values.reduce(0, +)
+        guard total > 0 else { return [] }
+
+        return amounts.map { category, amount in
+            CashFlowExpenseShare(category: category, amount: amount, share: amount / total)
+        }.sorted { lhs, rhs in
+            if lhs.amount != rhs.amount { return lhs.amount > rhs.amount }
+            guard let category = lhs.category else { return rhs.category != nil }
+            return rhs.category.map { category < $0 } ?? false
+        }
+    }
 
     func average(before selected: MonthKey, current: MonthKey,
                  period: CashFlowAveragePeriod) -> CashFlowMonthlyAverage? {

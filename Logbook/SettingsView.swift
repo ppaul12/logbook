@@ -83,6 +83,12 @@ struct SettingsView: View {
                     .help("Separate three-letter currency codes with commas and press Return.")
                     .onSubmit(saveSupportedCurrencies)
                     CurrencySelection("Default currency", currency: preference(\.defaultCurrency))
+                    Toggle("Include estimated spending in Spending Breakdown",
+                           isOn: preference(\.includesEstimatedSpending))
+                        .toggleStyle(.switch)
+                    Text("Estimates use positive gaps between net income and account balance growth for months with complete snapshots for the same accounts.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
 

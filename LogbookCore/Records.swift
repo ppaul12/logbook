@@ -70,6 +70,7 @@ struct Preferences: Codable, Equatable, Sendable {
     var showArchivedScenes = false
     var highlightCompletionNotes = false
     var cashFlowAveragePeriod = CashFlowAveragePeriod.twelveMonths
+    var includesEstimatedSpending = false
     var greetingName = ""
     var strengthPlanOrder: [UUID] = []
     var strengthCheckInSceneID: String?
@@ -113,6 +114,7 @@ extension Preferences {
         highlightCompletionNotes = try values.decodeIfPresent(Bool.self, forKey: .highlightCompletionNotes) ?? false
         cashFlowAveragePeriod = try values.decodeIfPresent(CashFlowAveragePeriod.self, forKey: .cashFlowAveragePeriod)
             ?? .twelveMonths
+        includesEstimatedSpending = try values.decodeIfPresent(Bool.self, forKey: .includesEstimatedSpending) ?? false
         greetingName = try values.decodeIfPresent(String.self, forKey: .greetingName) ?? ""
         strengthPlanOrder = try values.decodeIfPresent([UUID].self, forKey: .strengthPlanOrder) ?? []
         strengthCheckInSceneID = try values.decodeIfPresent(String.self, forKey: .strengthCheckInSceneID)

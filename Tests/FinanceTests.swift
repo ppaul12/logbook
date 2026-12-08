@@ -57,6 +57,10 @@ import Testing
     let preferences = try JSONDecoder().decode(Preferences.self, from: old)
     let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(preferences)) as? [String: Any])
     #expect(encoded["cashFlowAveragePeriod"] as? Int == 12)
+    #expect(!preferences.includesEstimatedSpending)
+    var optedIn = preferences
+    optedIn.includesEstimatedSpending = true
+    #expect(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(optedIn)).includesEstimatedSpending)
 }
 
 @MainActor
@@ -284,6 +288,160 @@ import Testing
     #expect(short.income == 200)
     #expect(short.expenses == 0)
     #expect(yuan.average(before: september.month, current: november.month, period: .allHistory) == nil)
+}
+
+@Test func cashFlowExpensePeriodsEndAtTheSelectedMonth() throws {
+    let selected = try #require(MonthKey(rawValue: "2027-01"))
+    let expected: [(CashFlowExpensePeriod, String)] = [
+        (.selectedMonth, "2027-01"),
+        (.threeMonths, "2026-11"),
+        (.sixMonths, "2026-08"),
+        (.twelveMonths, "2026-02"),
+        (.twentyFourMonths, "2025-02")
+    ]
+
+    let report = CashFlowReport(library: Library(), currency: .jpy)
+    #expect(CashFlowExpensePeriod.allCases == expected.map(\.0) + [.allHistory])
+    for (period, start) in expected {
+        let first = try #require(MonthKey(rawValue: start))
+        #expect(report.expenseBreakdownMonths(for: period, selected: selected, current: selected) == first...selected)
+    }
+}
+
+@Test func cashFlowExpensePeriodsRespectTheEarliestSupportedMonth() throws {
+    let first = try #require(MonthKey(rawValue: "0001-01"))
+    let selected = try #require(MonthKey(rawValue: "0001-04"))
+    let report = CashFlowReport(library: Library(), currency: .jpy)
+    #expect(report.expenseBreakdownMonths(for: .twentyFourMonths, selected: selected, current: selected) == first...selected)
+}
+
+@Test func cashFlowExpenseAllHistoryUsesExpensePostingMonthsThroughTheCurrentMonth() throws {
+    let september = try #require(DayKey(rawValue: "2026-09-01"))
+    let october = try #require(DayKey(rawValue: "2026-10-31"))
+    let november = try #require(DayKey(rawValue: "2026-11-01"))
+    let december = try #require(DayKey(rawValue: "2026-12-01"))
+    let library = Library([
+        .transaction(Transaction(day: september, kind: .income, minorUnits: 20, currency: .jpy)),
+        .transaction(Transaction(day: september, minorUnits: 90, currency: .cny)),
+        .transaction(Transaction(day: october, minorUnits: 40, currency: .jpy, settlesNextMonth: true)),
+        .transaction(Transaction(day: december, minorUnits: 60, currency: .jpy)),
+        .transaction(Transaction(day: december, minorUnits: 900, currency: .jpy, settlesNextMonth: true))
+    ])
+    let report = CashFlowReport(library: library, currency: .jpy)
+    let range = try #require(report.expenseBreakdownMonths(for: .allHistory, selected: september.month,
+                                                          current: december.month))
+    #expect(range == november.month...december.month)
+    #expect(report.expenseBreakdown(in: range).map(\.amount) == [100])
+    #expect(report.expenseBreakdownMonths(for: .allHistory, selected: september.month, current: october.month) == nil)
+}
+
+@Test func cashFlowExpenseBreakdownUsesTheRequestedPostingMonthRange() throws {
+    let june = try #require(DayKey(rawValue: "2026-06-01"))
+    let august = try #require(DayKey(rawValue: "2026-08-01"))
+    let september = try #require(DayKey(rawValue: "2026-09-30"))
+    let october = try #require(DayKey(rawValue: "2026-10-01"))
+    let november = try #require(DayKey(rawValue: "2026-11-01"))
+    let library = Library([
+        .transaction(Transaction(day: june, minorUnits: 300, currency: .jpy, category: "Transport")),
+        .transaction(Transaction(day: august, minorUnits: 15, currency: .jpy, category: "Groceries")),
+        .transaction(Transaction(day: september, minorUnits: 20, currency: .jpy, category: "Groceries")),
+        .transaction(Transaction(day: september, minorUnits: 40, currency: .jpy, settlesNextMonth: true,
+                                 category: "Transport")),
+        .transaction(Transaction(day: october, minorUnits: 25, currency: .jpy, category: " ")),
+        .transaction(Transaction(day: october, kind: .income, minorUnits: 900, currency: .jpy, category: "Income")),
+        .transaction(Transaction(day: october, minorUnits: 500, currency: .cny, category: "Groceries")),
+        .transaction(Transaction(day: november, minorUnits: 700, currency: .jpy, category: "Groceries"))
+    ])
+    let report = CashFlowReport(library: library, currency: .jpy)
+
+    let breakdown = report.expenseBreakdown(in: august.month...october.month)
+    #expect(breakdown.map(\.category) == ["Transport", "Groceries", ""])
+    #expect(breakdown.map(\.amount) == [40, 35, 25])
+    #expect(breakdown.map(\.share) == [0.4, 0.35, 0.25])
+
+    #expect(report.expenseBreakdown(in: june.month...october.month).map(\.amount) == [340, 35, 25])
+
+    let septemberOnly = report.expenseBreakdown(in: september.month...september.month)
+    #expect(septemberOnly.map(\.category) == ["Groceries"])
+    #expect(septemberOnly.map(\.share) == [1])
+}
+
+@Test func cashFlowExpenseBreakdownIsEmptyForAnIncomeOnlyRange() throws {
+    let day = try #require(DayKey(rawValue: "2026-10-01"))
+    let income = Transaction(day: day, kind: .income, minorUnits: 800, currency: .jpy)
+    let report = CashFlowReport(library: Library([.transaction(income)]), currency: .jpy)
+    #expect(report.expenseBreakdown(in: day.month...day.month).isEmpty)
+}
+
+@Test func cashFlowExpenseSharesGroupOnlyCategoriesBelowFivePercent() throws {
+    let day = try #require(DayKey(rawValue: "2026-10-01"))
+    let library = Library([
+        .transaction(Transaction(day: day, minorUnits: 910, currency: .jpy, category: "Housing")),
+        .transaction(Transaction(day: day, minorUnits: 50, currency: .jpy, category: "Transit")),
+        .transaction(Transaction(day: day, minorUnits: 40, currency: .jpy, category: "Books"))
+    ])
+    let shares = CashFlowReport(library: library, currency: .jpy).expenseBreakdown(in: day.month...day.month)
+    #expect(shares.filter(\.groupsInOther).map(\.category) == ["Books"])
+    #expect(shares.filter(\.groupsInOther).map(\.amount) == [40])
+
+    let range = day.month...day.month
+    let report = CashFlowReport(library: library, currency: .jpy)
+    let withEstimate = CashFlowExpenseSummary(
+        categories: report.expenseBreakdown(in: range, estimatedSpending: [day.month: 10]),
+        months: range
+    )
+    #expect(withEstimate.individualCategories.map(\.category) == ["Housing", nil])
+    #expect(withEstimate.other == 90)
+}
+
+@Test func cashFlowExpenseMonthlyAverageIncludesEmptyMonthsAndEstimatedSpending() throws {
+    let first = try #require(DayKey(rawValue: "2026-09-01"))
+    let last = try #require(DayKey(rawValue: "2026-12-01"))
+    let library = Library([.transaction(Transaction(day: first, minorUnits: 600, currency: .jpy))])
+    let report = CashFlowReport(library: library, currency: .jpy)
+    let range = first.month...last.month
+    let summary = CashFlowExpenseSummary(
+        categories: report.expenseBreakdown(in: range, estimatedSpending: [last.month: 200]),
+        months: range
+    )
+    #expect(summary.monthCount == 4)
+    #expect(summary.total == 800)
+    #expect(summary.monthlyAverage == 200)
+}
+
+@Test func estimatedSpendingUsesOnlyPositiveGapsBetweenComparableMonthlyTotals() throws {
+    let july = try #require(DayKey(rawValue: "2026-07-01"))
+    let august = try #require(DayKey(rawValue: "2026-08-01"))
+    let september = try #require(DayKey(rawValue: "2026-09-01"))
+    let october = try #require(DayKey(rawValue: "2026-10-01"))
+    let november = try #require(DayKey(rawValue: "2026-11-01"))
+    let bank = Account(name: "Bank", currency: .jpy, opened: july.month)
+    let cash = Account(name: "Cash", currency: .jpy, opened: october.month)
+    let library = Library([
+        .account(bank), .account(cash),
+        .balance(Balance(accountID: bank.id, month: july.month, minorUnits: 100)),
+        .balance(Balance(accountID: bank.id, month: august.month, minorUnits: 120)),
+        .balance(Balance(accountID: bank.id, month: september.month, minorUnits: 150)),
+        .balance(Balance(accountID: bank.id, month: october.month, minorUnits: 160)),
+        .balance(Balance(accountID: cash.id, month: october.month, minorUnits: 0)),
+        .balance(Balance(accountID: bank.id, month: november.month, minorUnits: 170)),
+        .transaction(Transaction(day: august, kind: .income, minorUnits: 85, currency: .jpy)),
+        .transaction(Transaction(day: august, kind: .income, minorUnits: 900, currency: .cny)),
+        .transaction(Transaction(day: september, kind: .income, minorUnits: 20, currency: .jpy)),
+        .transaction(Transaction(day: october, kind: .income, minorUnits: 100, currency: .jpy)),
+        .transaction(Transaction(day: november, kind: .income, minorUnits: 100, currency: .jpy)),
+        .transaction(Transaction(day: september, minorUnits: 20, currency: .jpy, category: "Transit"))
+    ])
+    let report = CashFlowReport(library: library, currency: .jpy)
+    let estimate = report.estimatedSpending(from: BalanceReport(library: library, currency: .jpy), through: november.month)
+    #expect(estimate == [august.month: 65])
+    let range = august.month...september.month
+    #expect(report.expenseBreakdown(in: range).map(\.amount) == [20])
+    let breakdown = report.expenseBreakdown(in: range, estimatedSpending: estimate)
+    #expect(breakdown.map(\.category) == [nil, "Transit"])
+    #expect(breakdown.map(\.amount) == [65, 20])
+    #expect(report.expenseBreakdownMonths(for: .allHistory, selected: july.month, current: november.month,
+                                          estimatedSpending: estimate) == august.month...november.month)
 }
 
 @Test func cashFlowAverageNetPreservesNegativeBalances() throws {
