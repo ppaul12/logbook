@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var preview: PendingImport?
     @State private var error: String?
     @State private var notice: (message: String, isBackup: Bool)?
+    @State private var supportedCurrencyDraft: String?
+    @FocusState private var supportedCurrencyFocused: Bool
 
     private enum Input {
         case csv(CSVKind), backup
@@ -73,6 +75,13 @@ struct SettingsView: View {
 
                 Group {
                     settingsGroupHeading("Bookkeeping")
+                    TextField("Supported currency", text: Binding(
+                        get: { supportedCurrencyDraft ?? store.preferences.supportedCurrencyInput },
+                        set: { supportedCurrencyDraft = $0 }
+                    ), prompt: Text(Preferences.initialCurrencies.map(\.rawValue).joined(separator: ", ")))
+                    .focused($supportedCurrencyFocused)
+                    .help("Separate three-letter currency codes with commas and press Return.")
+                    .onSubmit(saveSupportedCurrencies)
                     CurrencySelection("Default currency", currency: preference(\.defaultCurrency))
                 }
             }
@@ -83,6 +92,10 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: supportedCurrencyFocused) { _, focused in
+            if !focused { saveSupportedCurrencies() }
+        }
+        .onDisappear(perform: saveSupportedCurrencies)
         .logbookError($error)
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [input.type]) { result in
             do { try loadImport(result.get()) }
@@ -229,6 +242,18 @@ struct SettingsView: View {
             preferences[keyPath: path] = value
             do { try store.save(preferences: preferences) }
             catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func saveSupportedCurrencies() {
+        guard let supportedCurrencyDraft else { return }
+        var preferences = store.preferences
+        preferences.setSupportedCurrencies(from: supportedCurrencyDraft)
+        do {
+            try store.save(preferences: preferences)
+            self.supportedCurrencyDraft = nil
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 

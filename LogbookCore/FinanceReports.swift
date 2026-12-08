@@ -119,9 +119,10 @@ struct TransactionNoteSearch {
         return note.range(of: keyword, options: .caseInsensitive, locale: .current)
     }
 
-    func transactions(in library: Library) -> [Transaction] {
+    func transactions(in library: Library, currencies: [LedgerCurrency]? = nil) -> [Transaction] {
         guard !keyword.isEmpty else { return [] }
-        return library.transactions.filter { match(in: $0.note) != nil }
+        let supported = currencies.map(Set.init)
+        return library.transactions.filter { (supported?.contains($0.currency) ?? true) && match(in: $0.note) != nil }
     }
 
     static func netAmount(of matches: [Transaction], in currency: LedgerCurrency) -> Decimal {

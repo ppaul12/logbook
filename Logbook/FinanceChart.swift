@@ -370,68 +370,29 @@ private struct FinanceHistoryInput: NSViewRepresentable {
 }
 
 struct CurrencySelection: View {
+    @Environment(LogbookStore.self) private var store
     private let title: LocalizedStringKey
-    private let showsLabel: Bool
     @Binding var currency: LedgerCurrency
-    @State private var showingMenu = false
-    @State private var search = ""
 
-    init(_ title: LocalizedStringKey = "Currency", currency: Binding<LedgerCurrency>, showsLabel: Bool = true) {
+    init(_ title: LocalizedStringKey = "Currency", currency: Binding<LedgerCurrency>) {
         self.title = title
-        self.showsLabel = showsLabel
         _currency = currency
     }
 
     var body: some View {
-        if showsLabel {
-            LabeledContent(title) { button }
-        } else {
-            button
-        }
-    }
-
-    private var button: some View {
-        Button {
-            search = ""
-            showingMenu = true
-        } label: {
-            Label(currency.label, systemImage: "chevron.up.chevron.down")
-                .labelStyle(.titleAndIcon)
-        }
-        .accessibilityLabel(title)
-        .accessibilityValue(currency.label)
-        .popover(isPresented: $showingMenu) {
-            VStack(spacing: 8) {
-                TextField("Search currencies", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .padding([.horizontal, .top], 10)
-                List(options) { option in
-                    Button {
-                        currency = option
-                        showingMenu = false
-                    } label: {
-                        HStack {
-                            Text(option.label)
-                            Spacer()
-                            if option == currency {
-                                Image(systemName: "checkmark").foregroundStyle(.tint)
-                            }
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(option == currency ? .isSelected : [])
-                }
-                .listStyle(.plain)
+        let currencies = store.preferences.selectableCurrencies
+        let selection = Binding(get: { currency }, set: { option in
+            if store.preferences.selectableCurrencies.contains(option) { currency = option }
+        })
+        Picker(title, selection: selection) {
+            if !currencies.contains(currency) {
+                Text("Select a currency").tag(currency).disabled(true)
             }
-            .frame(width: 330, height: 330)
+            ForEach(currencies) { option in
+                Text(option.label).tag(option)
+            }
         }
-    }
-
-    private var options: [LedgerCurrency] {
-        let others = LedgerCurrency.available.filter { $0 != currency }
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return ([currency] + others).filter { query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) }
+        .pickerStyle(.menu)
     }
 }
 

@@ -18,12 +18,12 @@ struct DestinationView: View {
             StrengthTrainingView(navigation: $strengthNavigation)
         case .accountBalances:
             AccountBalancesView(accountID: $balanceAccountID, currency: Binding(
-                get: { balanceCurrency ?? store.preferences.defaultCurrency },
+                get: { store.preferences.currency(for: balanceCurrency) },
                 set: { balanceCurrency = $0 }
             ))
         case .monthlyCashFlow:
             CashFlowView(currency: Binding(
-                get: { cashFlowCurrency ?? store.preferences.defaultCurrency },
+                get: { store.preferences.currency(for: cashFlowCurrency) },
                 set: { cashFlowCurrency = $0 }
             ), month: store.preferences.today.month, metric: $cashFlowMetric)
         case .settings:

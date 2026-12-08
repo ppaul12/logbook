@@ -10,12 +10,13 @@ struct CashFlowSearchControl: View {
 
     let library: Library
     let defaultCurrency: LedgerCurrency
+    let currencies: [LedgerCurrency]
     let focusRequest: Bool
     let onSelect: (Transaction) -> Void
 
     var body: some View {
         let search = TransactionNoteSearch(text)
-        let results = search.transactions(in: library)
+        let results = search.transactions(in: library, currencies: currencies)
 
         Group {
             if isExpanded {
@@ -66,7 +67,7 @@ struct CashFlowSearchControl: View {
                     .monospacedDigit()
                     .foregroundStyle(palette.amount(net))
                 Spacer(minLength: 8)
-                Text("All transactions")
+                Text("Supported currencies")
             }
             .font(.caption)
             .foregroundStyle(.secondary)

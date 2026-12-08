@@ -117,6 +117,10 @@ struct RootView: View {
                 cashFlowCurrency = nil
                 balanceCurrency = nil
             }
+            .onChange(of: store.preferences.selectableCurrencies) { _, currencies in
+                if let cashFlowCurrency, !currencies.contains(cashFlowCurrency) { self.cashFlowCurrency = nil }
+                if let balanceCurrency, !currencies.contains(balanceCurrency) { self.balanceCurrency = nil }
+            }
     }
 
     @ViewBuilder

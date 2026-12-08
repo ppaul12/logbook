@@ -74,49 +74,59 @@ struct AccountBalancesView: View {
         } ?? present
         let month = selectedMonth.flatMap { history.contains($0) ? $0 : nil } ?? recent
         let monthSelection = Binding(get: { month }, set: { selectedMonth = $0 })
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack {
-                    accountTitleMenu(accounts, selected: selected, color: selected.flatMap { themes[$0.id] })
-                    Spacer(minLength: 12)
-                    CurrencySelection(currency: $currency, showsLabel: false)
+        let content = VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                accountTitleMenu(accounts, selected: selected, color: selected.flatMap { themes[$0.id] })
+                Spacer(minLength: 12)
+                CurrencySelection(currency: $currency)
+                    .labelsHidden()
+                    .fixedSize()
+            }
+            Divider()
+            if accounts.isEmpty {
+                ContentUnavailableView {
+                    Label("No Accounts in \(currency.rawValue)", systemImage: "wallet.bifold")
+                } actions: {
+                    Button("New Account") { newAccount(opened: month, color: suggestedColor) }
+                        .buttonStyle(.borderedProminent)
+                        .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                AccountBalanceChart(currency: currency, report: report,
+                                    history: history, recent: recent, themes: themes,
+                                    month: monthSelection)
+                    .id(selected?.id)
+                    .id(currency)
                 Divider()
-                if accounts.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Accounts in \(currency.rawValue)", systemImage: "wallet.bifold")
-                    } actions: {
-                        Button("New Account") { newAccount(opened: month, color: suggestedColor) }
-                            .buttonStyle(.borderedProminent)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(selected == nil ? "Snapshots" : "Balance History")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 12)
+                        MonthNavigation(title: "Balance month", month: monthSelection, bounds: history)
                     }
-                } else {
-                    AccountBalanceChart(currency: currency, report: report,
-                                        history: history, recent: recent, themes: themes,
-                                        month: monthSelection)
-                        .id(selected?.id)
-                        .id(currency)
-                    Divider()
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(selected == nil ? "Snapshots" : "Balance History")
-                                .font(.headline)
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer(minLength: 12)
-                            MonthNavigation(title: "Balance month", month: monthSelection, bounds: history)
-                        }
-                        if let selected {
-                            accountHistory(report.recordedBalances(for: selected.id), account: selected,
-                                           month: month, snapshot: report.month(month).snapshots[selected.id])
-                        } else {
-                            snapshots(report.month(month), previous: report.previousMonth(before: month),
-                                      for: month, themes: themes)
-                        }
+                    if let selected {
+                        accountHistory(report.recordedBalances(for: selected.id), account: selected,
+                                       month: month, snapshot: report.month(month).snapshots[selected.id])
+                    } else {
+                        snapshots(report.month(month), previous: report.previousMonth(before: month),
+                                  for: month, themes: themes)
                     }
                 }
             }
-            .padding(20)
-            .frame(maxWidth: 860)
-            .frame(maxWidth: .infinity)
+        }
+        .padding(20)
+        .frame(maxWidth: 860)
+        .frame(maxWidth: .infinity)
+
+        return Group {
+            if accounts.isEmpty {
+                content
+            } else {
+                ScrollView { content }
+            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -428,6 +438,9 @@ private struct AccountEditor: View {
         var draft = account
         draft.name = account.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !draft.name.isEmpty else { throw LogbookError.message("Enter an account name.") }
+        guard store.preferences.selectableCurrencies.contains(draft.currency) else {
+            throw LogbookError.message("Choose a supported currency in Bookkeeping settings.")
+        }
         if let closed = draft.closed, closed < draft.opened {
             throw LogbookError.message("The closing month must be on or after the opening month.")
         }

@@ -4,9 +4,6 @@ struct LedgerCurrency: RawRepresentable, Codable, Hashable, Identifiable, Sendab
     static let jpy = LedgerCurrency(rawValue: "JPY")!
     static let cny = LedgerCurrency(rawValue: "CNY")!
 
-    static let available = Set(Locale.Currency.isoCurrencies.map(\.identifier))
-        .sorted().compactMap(Self.init(rawValue:))
-
     let rawValue: String
     var id: Self { self }
     var label: String {
@@ -65,6 +62,8 @@ struct LedgerCurrency: RawRepresentable, Codable, Hashable, Identifiable, Sendab
 }
 
 struct Preferences: Codable, Equatable, Sendable {
+    static let initialCurrencies: [LedgerCurrency] = [.cny, .jpy]
+
     var defaultCurrency: LedgerCurrency = .jpy
     var timeZoneID = TimeZone.current.identifier
     var weekStart: WeekStart = .monday
@@ -74,9 +73,34 @@ struct Preferences: Codable, Equatable, Sendable {
     var greetingName = ""
     var strengthPlanOrder: [UUID] = []
     var strengthCheckInSceneID: String?
+    private(set) var configuredCurrencies: [LedgerCurrency] = []
 
     var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? LogCalendar.utc }
     var today: DayKey { DayKey(.now, in: timeZone) }
+    var selectableCurrencies: [LedgerCurrency] {
+        configuredCurrencies.isEmpty ? Self.initialCurrencies : configuredCurrencies
+    }
+    var supportedCurrencyInput: String { configuredCurrencies.map(\.rawValue).joined(separator: ", ") }
+
+    mutating func setSupportedCurrencies(from input: String) {
+        var seen = Set<LedgerCurrency>()
+        configuredCurrencies = input.split(separator: ",").compactMap { part in
+            let code = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard code.utf8.count == 3, code.utf8.allSatisfy({ $0 < 128 }),
+                  let currency = LedgerCurrency(rawValue: code.uppercased()), seen.insert(currency).inserted else {
+                return nil
+            }
+            return currency
+        }
+        defaultCurrency = currency()
+    }
+
+    func currency(for selection: LedgerCurrency? = nil) -> LedgerCurrency {
+        let currencies = selectableCurrencies
+        if let selection, currencies.contains(selection) { return selection }
+        if currencies.contains(defaultCurrency) { return defaultCurrency }
+        return configuredCurrencies.first ?? .jpy
+    }
 }
 
 extension Preferences {
@@ -92,6 +116,8 @@ extension Preferences {
         greetingName = try values.decodeIfPresent(String.self, forKey: .greetingName) ?? ""
         strengthPlanOrder = try values.decodeIfPresent([UUID].self, forKey: .strengthPlanOrder) ?? []
         strengthCheckInSceneID = try values.decodeIfPresent(String.self, forKey: .strengthCheckInSceneID)
+        let configured = try values.decodeIfPresent([LedgerCurrency].self, forKey: .configuredCurrencies) ?? []
+        setSupportedCurrencies(from: configured.map(\.rawValue).joined(separator: ","))
     }
 }
 

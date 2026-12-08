@@ -76,8 +76,10 @@ import Testing
                                  paymentMethod: "Corporate card, Tokyo", settlesNextMonth: true, category: "Conference, travel")),
         .transaction(Transaction(day: day, kind: .income, minorUnits: 8000, currency: currency))
     ]
-    let preferences = Preferences(defaultCurrency: currency, timeZoneID: "Asia/Tokyo", weekStart: .sunday,
+    var preferences = Preferences(timeZoneID: "Asia/Tokyo", weekStart: .sunday,
                                   highlightCompletionNotes: true, cashFlowAveragePeriod: .sixMonths, greetingName: "Alex")
+    preferences.setSupportedCurrencies(from: "CNY, KWD")
+    preferences.defaultCurrency = currency
     let backup = try LogbookBackup(library: Library(records), preferences: preferences)
     let restored = try LogbookBackup.read(JSONEncoder().encode(backup))
     let preview = ImportPreview(backup: restored, library: Library())

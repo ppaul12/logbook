@@ -93,9 +93,10 @@ transactions within that range count as zero.
 ### Currency Selection
 
 Both pages start with the default currency from Settings and offer independent currency
-filters. Account and transaction forms let you choose the record’s currency. An account’s
-currency is fixed once it has a saved snapshot. Amounts use the minor units of the recorded
-ISO currency, and each currency is aggregated separately.
+filters. The filters, account and transaction forms, and Cash Flow note search use the
+supported currencies. Removing a currency hides its records. Adding the code back makes its
+saved records available again. An account’s currency is fixed once it has a saved snapshot.
+Amounts use the minor units of the recorded ISO currency, and each currency is aggregated separately.
 
 ## Settings and Data Migration
 
@@ -106,7 +107,10 @@ ISO currency, and each currency is aggregated separately.
 - **Heatmaps** includes the first day of the week, archived scene visibility, and note highlighting
   for completion scenes.
 - **Fitness** includes the default Fitness check-in scene.
-- **Bookkeeping** includes the searchable default currency menu. The initial currency is JPY.
+- **Bookkeeping** includes **Supported currency** and **Default currency**. Enter three-letter ISO
+  codes separated by commas and press Return. Logbook skips invalid and duplicate codes. An
+  empty field uses the placeholder list, `CNY, JPY`. The initial default is JPY. If you remove
+  the default from a custom list, Logbook selects the first remaining code.
 
 **Data Management** contains **CSV Import & Export** and **Backup & Restore**. CSV tools provide
 templates, import, and export for one data type at a time. A backup saves all data types,

@@ -2,6 +2,54 @@ import Foundation
 import Testing
 @testable import LogbookCore
 
+@Test func supportedCurrenciesUsePlaceholdersUntilConfigured() throws {
+    let legacy = Data(#"{"defaultCurrency":"USD","timeZoneID":"Asia/Tokyo","weekStart":2}"#.utf8)
+    var preferences = try JSONDecoder().decode(Preferences.self, from: legacy)
+    #expect(preferences.supportedCurrencyInput.isEmpty)
+    #expect(preferences.selectableCurrencies == [.cny, .jpy])
+    #expect(preferences.defaultCurrency == .jpy)
+
+    preferences.setSupportedCurrencies(from: " CNY, jpy, GBP, ZZZ, 123, jpy, JP, ")
+    #expect(preferences.selectableCurrencies.map(\.rawValue) == ["CNY", "JPY", "GBP"])
+    #expect(preferences.supportedCurrencyInput == "CNY, JPY, GBP")
+    #expect(preferences.defaultCurrency == .jpy)
+
+    preferences.setSupportedCurrencies(from: "GBP, CNY")
+    #expect(preferences.defaultCurrency.rawValue == "GBP")
+    #expect(preferences.currency(for: .jpy).rawValue == "GBP")
+    #expect(preferences.currency(for: .cny) == .cny)
+    let restored = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(preferences))
+    #expect(restored == preferences)
+
+    preferences.setSupportedCurrencies(from: " ")
+    #expect(preferences.supportedCurrencyInput.isEmpty)
+    #expect(preferences.selectableCurrencies == [.cny, .jpy])
+    #expect(preferences.defaultCurrency == .jpy)
+}
+
+@MainActor
+@Test func changingSupportedCurrenciesHidesRecordsWithoutDeletingThem() throws {
+    let store = try LogbookStore(inMemory: true)
+    let day = try #require(DayKey(rawValue: "2026-11-19"))
+    let account = Account(name: "Yen savings", currency: .jpy, opened: day.month)
+    let snapshot = Balance(accountID: account.id, month: day.month, minorUnits: 2500)
+    let entry = Transaction(day: day, minorUnits: 100, currency: .jpy, note: "Lunch")
+    let records: [Record] = [.account(account), .balance(snapshot), .transaction(entry)]
+    try store.save(records)
+
+    var preferences = store.preferences
+    preferences.setSupportedCurrencies(from: "CNY")
+    try store.save(preferences: preferences)
+    let search = TransactionNoteSearch("Lunch")
+    #expect(search.transactions(in: store.library, currencies: store.preferences.selectableCurrencies).isEmpty)
+    #expect(store.library.records == Library(records).records)
+
+    preferences.setSupportedCurrencies(from: "CNY, JPY")
+    try store.save(preferences: preferences)
+    #expect(search.transactions(in: store.library, currencies: store.preferences.selectableCurrencies) == [entry])
+    #expect(BalanceReport(library: store.library, currency: .jpy).month(day.month).total == 2500)
+}
+
 @Test func olderPreferencesDefaultToTwelveMonthsForCashFlowAverages() throws {
     let old = Data("""
         {"defaultCurrency":"JPY","timeZoneID":"Asia/Tokyo","weekStart":2}
@@ -302,7 +350,6 @@ import Testing
     let usd = try #require(LedgerCurrency(rawValue: "USD"))
     let krw = try #require(LedgerCurrency(rawValue: "KRW"))
     let kwd = try #require(LedgerCurrency(rawValue: "KWD"))
-    #expect(LedgerCurrency.available.contains(kwd))
     #expect(LedgerCurrency(rawValue: "ZZZ") == nil)
     #expect(usd.parse("12.50") == 1250)
     #expect(krw.parse("12.5") == nil)

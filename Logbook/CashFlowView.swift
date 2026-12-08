@@ -26,7 +26,9 @@ struct CashFlowView: View {
                     HStack {
                         metricMenu
                         Spacer(minLength: 12)
-                        CurrencySelection(currency: $currency, showsLabel: false)
+                        CurrencySelection(currency: $currency)
+                            .labelsHidden()
+                            .fixedSize()
                     }
                     Divider()
                     CashFlowChart(currency: currency, report: report, metric: metric,
@@ -44,13 +46,14 @@ struct CashFlowView: View {
                 proxy.scrollTo(entry.id, anchor: .center)
                 await Task.yield()
                 guard !Task.isCancelled, pendingSearchResult?.id == entry.id else { return }
-                draft = entry
                 pendingSearchResult = nil
+                if store.preferences.selectableCurrencies.contains(entry.currency) { draft = entry }
             }
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 CashFlowSearchControl(library: store.library, defaultCurrency: store.preferences.defaultCurrency,
+                                      currencies: store.preferences.selectableCurrencies,
                                       focusRequest: searchFocusRequest, onSelect: revealSearchResult)
                 Button("New Transaction", systemImage: "plus") {
                     let today = store.preferences.today
@@ -80,6 +83,7 @@ struct CashFlowView: View {
     }
 
     private func revealSearchResult(_ entry: Transaction) {
+        guard store.preferences.selectableCurrencies.contains(entry.currency) else { return }
         currency = entry.currency
         month = entry.postingMonth
         metric = metric.including(entry.kind)
@@ -387,6 +391,9 @@ private struct TransactionEditor: View {
     }
 
     private func saveEntry() throws {
+        guard store.preferences.selectableCurrencies.contains(entry.currency) else {
+            throw LogbookError.message("Choose a supported currency in Bookkeeping settings.")
+        }
         try entry.validateNote()
         guard let minorUnits = entry.currency.parse(amount), minorUnits > 0 else {
             throw LogbookError.message("Enter a positive amount in \(entry.currency.rawValue) with up to \(entry.currency.fractionDigits) decimal places.")

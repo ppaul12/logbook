@@ -64,7 +64,8 @@ final class LogbookStore {
             preferences = try decoder.decode(Preferences.self, from: data)
         } else {
             let currency = defaults.string(forKey: "defaultCurrency").flatMap(LedgerCurrency.init(rawValue:))
-            let initial = Preferences(defaultCurrency: currency ?? .jpy)
+            var initial = Preferences()
+            initial.defaultCurrency = initial.currency(for: currency)
             preferences = initial
             let row = StoredRecord(key: Self.preferencesKey, data: try JSONEncoder().encode(initial))
             context.insert(row)
