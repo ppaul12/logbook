@@ -58,7 +58,7 @@ import Testing
     #expect(store.strengthRestTimer.remainingSeconds <= 90)
     let resting = try #require(store.library.activeStrengthSession)
     #expect(resting.nextSet?.exercise.name == "Row")
-    #expect(resting.displayedSet?.exercise.name == "Dumbbell Press")
+    #expect(resting.displayedSet?.exercise == plan.exercises[1])
     #expect(resting.displayedSet?.number == 1)
     #expect(throws: LogbookError.self) {
         try store.completeStrengthSet(sessionID: session.id, index: first.index, result: StrengthSet())
@@ -74,6 +74,7 @@ import Testing
     try store.completeStrengthSet(sessionID: session.id, index: second.index, result: StrengthSet())
     let completed = try #require(store.library.activeStrengthSession)
     #expect(completed.nextSet == nil)
+    #expect(completed.displayedSet?.index == second.index)
     #expect(completed.restDeadline == nil)
     #expect(store.strengthRestTimer.remainingSeconds == 0)
     let summary = try store.finishStrengthSession(sessionID: session.id, completedCount: completed.completedSets.count)
@@ -118,6 +119,7 @@ import Testing
     #expect(draft.restDeadline == deadline)
     #expect(reopened.strengthRestTimer.remainingSeconds > 0)
     #expect(draft.nextSet?.number == 2)
+    #expect(draft.displayedSet?.number == 2)
     #expect(draft.completedSets == [StrengthSet(reps: 10, weight: 0)])
     #expect(reopened.library.strengthHistory.isEmpty)
     let summary = try reopened.finishStrengthSession(sessionID: id, completedCount: 1)
@@ -161,7 +163,7 @@ import Testing
     try await Task.sleep(for: .milliseconds(1_150))
     #expect(store.strengthRestTimer.remainingSeconds == 0)
     #expect(store.strengthRestTimer.isRinging)
-    #expect(store.library.activeStrengthSession?.displayedSet?.exercise.name == "Squat")
+    #expect(store.library.activeStrengthSession?.displayedSet?.exercise.name == "Lunge")
     #expect(alarmUpdates == [true])
     #expect(throws: LogbookError.self) {
         try store.changeStrengthRest(sessionID: session.id, completedCount: 1, seconds: 1)

@@ -132,8 +132,7 @@ struct StrengthSession: Codable, Equatable, Identifiable, Sendable {
     }
 
     var displayedSet: SetPosition? {
-        if restDeadline == nil, let nextSet { return nextSet }
-        return setPosition(at: completedSets.count - 1)
+        nextSet ?? setPosition(at: completedSets.count - 1)
     }
 
     private func setPosition(at index: Int) -> SetPosition? {

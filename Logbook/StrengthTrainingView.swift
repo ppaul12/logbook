@@ -410,7 +410,7 @@ struct StrengthTrainingView: View {
     }
 
     private func workoutExercises(_ session: StrengthSession) -> some View {
-        let currentExerciseID = session.nextSet == nil ? nil : session.displayedSet?.exercise.id
+        let currentExerciseID = session.nextSet?.exercise.id
         return VStack(alignment: .leading, spacing: 0) {
             Text("This Session").font(.headline).padding(.bottom, 4)
             ForEach(session.plan.exercises) { exercise in
@@ -1282,7 +1282,7 @@ private struct StrengthWorkoutSetPanel: View {
 
     private var exerciseHeading: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(recorded == nil ? "Current Exercise" : "Set Completed")
+            Text(resting ? "Next Set" : (finished ? "Set Completed" : "Current Exercise"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1346,12 +1346,12 @@ private struct StrengthWorkoutSetPanel: View {
             }
         }
         .textFieldStyle(.roundedBorder)
-        .disabled(recorded != nil)
+        .disabled(resting || finished)
     }
 
     @ViewBuilder
     private var restClock: some View {
-        if finalSet {
+        if finalSet && !resting {
             clockDigits("—").accessibilityLabel("No rest after final set")
         } else if ringing {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
